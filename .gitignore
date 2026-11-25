@@ -1,0 +1,44 @@
+# .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# IDEs & Editors
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+
+# Environment & Secrets (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+*.pem
+*.key
+
+# Docker / Local Data
+pgdata/
+*.db
+*.sqlite
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local AI agent configuration (personal)
+.agents/
+AGENTS.md
