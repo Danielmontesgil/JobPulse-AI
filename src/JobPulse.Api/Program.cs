@@ -2,6 +2,7 @@ using JobPulse.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using JobPulse.Api.Clients;
 using JobPulse.Api.Services;
+using JobPulse.Api.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,8 @@ builder.Services.AddHttpClient<ArbeitnowClient>(client =>
 });
 
 builder.Services.AddScoped<JobIngestionService>();
+
+builder.Services.AddHostedService<JobIngestionWorker>();
 
 var app = builder.Build();
 
