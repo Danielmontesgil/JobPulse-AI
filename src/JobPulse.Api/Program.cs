@@ -11,7 +11,7 @@ builder.Services.AddDbContext<JobPulseDbContext>(options =>
 builder.Services.AddHttpClient<ArbeitnowClient>(client =>
 {
     client.BaseAddress = new Uri("https://www.arbeitnow.com/");
-    client.Timeout = TimeSpan.FromSeconds(90);
+    client.Timeout = TimeSpan.FromSeconds(15);
 });
 builder.Services.AddScoped<JobIngestionService>();
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
@@ -24,7 +24,7 @@ builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
-});;
+});
 builder.Services.AddHostedService<JobIngestionWorker>();
 
 var app = builder.Build();
