@@ -1,8 +1,12 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobPulse.Api", "src\JobPulse.Api\JobPulse.Api.csproj", "{B4C1E3A2-8F5D-4B2A-9C1E-7D6F5A4B3C2D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{22240BC5-4BBE-4C9A-A89E-B9CDE19C4033}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobPulse.Tests", "tests\JobPulse.Tests\JobPulse.Tests.csproj", "{1E8D29B5-4778-44CC-968B-623E32FFE477}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -14,5 +18,12 @@ Global
 		{B4C1E3A2-8F5D-4B2A-9C1E-7D6F5A4B3C2D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B4C1E3A2-8F5D-4B2A-9C1E-7D6F5A4B3C2D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B4C1E3A2-8F5D-4B2A-9C1E-7D6F5A4B3C2D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{1E8D29B5-4778-44CC-968B-623E32FFE477} = {22240BC5-4BBE-4C9A-A89E-B9CDE19C4033}
 	EndGlobalSection
 EndGlobal

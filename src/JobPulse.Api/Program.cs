@@ -18,18 +18,32 @@ builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemi
 builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
 {
     client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
+})
+.AddStandardResilienceHandler(options =>
+{
+    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+});;
 builder.Services.AddHostedService<JobIngestionWorker>();
 
 var app = builder.Build();
 
-app.MapGet("/health", () => Results.Ok(new
+app.MapGet("/health", async (JobPulseDbContext db, CancellationToken ct) =>
 {
-    status = "ok",
-    service = "JobPulse.Api",
-    utcNow = DateTime.UtcNow
-}));
+    var dbHealthy = await db.Database.CanConnectAsync(ct);
+    var payload = new
+    {
+        status = dbHealthy ? "healthy" : "unhealthy",
+        service = "JobPulse.Api",
+        database = dbHealthy ? "connected" : "disconnected",
+        utcNow = DateTime.UtcNow
+    };
+
+    return dbHealthy
+        ? Results.Ok(payload)
+        : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 
 app.MapGet("/api/info", () => Results.Ok(new
 {

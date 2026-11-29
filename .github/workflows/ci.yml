@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test-docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore JobPulse.sln
+
+      - name: Build (Release)
+        run: dotnet build JobPulse.sln --configuration Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test JobPulse.sln --configuration Release --no-build --verbosity normal
+
+      - name: Build Docker image
+        run: docker build -t jobpulse-api:ci .
