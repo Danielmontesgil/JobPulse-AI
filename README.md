@@ -53,4 +53,5 @@ docker build -t jobpulse-api:local .
 - [x] **Phase 1:** ASP.NET Core 9 API + Arbeitnow Ingestion + Deduplication + PostgreSQL (`docker-compose`) + `BackgroundService`
 - [x] **Phase 2:** `IJobClassifier` + Structured Gemini JSON Pipeline + Persisted Classifications & Filters + xUnit Tests
 - [x] **Phase 3:** Multi-stage non-root `Dockerfile` + DB-backed `/health` + HTTP Resilience + GitHub Actions CI
-- [ ] **Phase 4:** AWS Deployment (App Runner / ECS Fargate + RDS + Secrets Manager)
+- [x] **Phase 4:** AWS Deployment (Amazon ECR + Amazon RDS PostgreSQL + Amazon ECS Fargate Express Mode in `eu-central-1`)
+- [ ] **Phase 5:** Automated Tech Pre-filter + Batch AI Classification Pipeline (optional: Terraform IaC / `pgvector`)
