@@ -29,6 +29,13 @@ builder.Services.AddHostedService<JobIngestionWorker>();
 
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("ApplyMigrationsOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<JobPulseDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 app.MapGet("/health", async (JobPulseDbContext db, CancellationToken ct) =>
 {
     var dbHealthy = await db.Database.CanConnectAsync(ct);
