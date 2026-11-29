@@ -8,15 +8,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<JobPulseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-
 builder.Services.AddHttpClient<ArbeitnowClient>(client =>
 {
     client.BaseAddress = new Uri("https://www.arbeitnow.com/");
-    client.Timeout = TimeSpan.FromSeconds(15);
+    client.Timeout = TimeSpan.FromSeconds(90);
 });
-
 builder.Services.AddScoped<JobIngestionService>();
-
+builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
+builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddHostedService<JobIngestionWorker>();
 
 var app = builder.Build();
@@ -41,15 +44,62 @@ app.MapPost("/api/jobs/ingest", async (JobIngestionService ingestion, Cancellati
     return Results.Ok(result);
 });
 
-app.MapGet("/api/jobs", async (JobPulseDbContext db, CancellationToken ct, int limit = 20) =>
+app.MapGet("/api/jobs", async (
+    JobPulseDbContext db,
+    CancellationToken ct,
+    int limit = 20,
+    bool? englishOnly = null,
+    int? minScore = null) =>
 {
-    var jobs = await db.JobPostings
-        .AsNoTracking()
-        .OrderByDescending(j => j.PublishedAt)
+    var query = db.JobPostings.AsNoTracking().AsQueryable();
+
+    if (englishOnly == true)
+    {
+        query = query.Where(j => j.RequiresGerman == false);
+    }
+
+    if (minScore.HasValue)
+    {
+        query = query.Where(j => j.MatchScore >= minScore.Value);
+    }
+
+    var jobs = await query
+        .OrderByDescending(j => j.MatchScore)
+        .ThenByDescending(j => j.PublishedAt)
         .Take(Math.Clamp(limit, 1, 100))
         .ToListAsync(ct);
 
     return Results.Ok(jobs);
+});
+
+app.MapPost("/api/jobs/{id:guid}/classify", async (
+    Guid id,
+    JobPulseDbContext db,
+    IJobClassifier classifier,
+    CancellationToken ct,
+    bool force = false) =>
+{
+    var job = await db.JobPostings.FirstOrDefaultAsync(j => j.Id == id, ct);
+    if (job is null)
+    {
+        return Results.NotFound(new { error = $"Job {id} not found." });
+    }
+
+    if (job.ClassifiedAt is null || force)
+    {
+        var classification = await classifier.ClassifyAsync(job, ct);
+        job.RequiresGerman = classification.RequiresGerman;
+        job.TechStack = classification.TechStack;
+        job.CloudProvider = classification.CloudProvider;
+        job.MatchScore = classification.MatchScore;
+        job.MissingSkills = classification.MissingSkills;
+        job.Summary = classification.Summary;
+        job.ClassifiedAt = DateTimeOffset.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    return Results.Ok(job);
 });
 
 app.Run();
