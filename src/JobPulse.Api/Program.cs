@@ -25,7 +25,10 @@ builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
 });
-builder.Services.AddHostedService<JobIngestionWorker>();
+if (builder.Configuration.GetValue<bool>("Worker:Enabled", true))
+{
+    builder.Services.AddHostedService<JobIngestionWorker>();
+}
 builder.Services.Configure<TechJobFilterOptions>(builder.Configuration.GetSection("TechJobFilter"));
 builder.Services.AddSingleton<IJobFilter, RegexTechJobFilter>();
 builder.Services.AddScoped<JobClassificationService>();
