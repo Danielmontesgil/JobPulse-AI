@@ -32,6 +32,8 @@ public class JobIngestionWorker : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var ingestion = scope.ServiceProvider.GetRequiredService<JobIngestionService>();
             await ingestion.IngestArbeitnowAsync(stoppingToken);
+            var classificationService = scope.ServiceProvider.GetRequiredService<JobClassificationService>();
+            await classificationService.ClassifyPendingAsync(ct:stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -39,7 +41,7 @@ public class JobIngestionWorker : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error during scheduled job ingestion");
+            _logger.LogError(ex, "Error during scheduled job ingestion and classification");
         }
     }
 }

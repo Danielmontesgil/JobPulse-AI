@@ -26,6 +26,9 @@ builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
 });
 builder.Services.AddHostedService<JobIngestionWorker>();
+builder.Services.Configure<TechJobFilterOptions>(builder.Configuration.GetSection("TechJobFilter"));
+builder.Services.AddSingleton<IJobFilter, RegexTechJobFilter>();
+builder.Services.AddScoped<JobClassificationService>();
 
 var app = builder.Build();
 
@@ -121,6 +124,15 @@ app.MapPost("/api/jobs/{id:guid}/classify", async (
     }
 
     return Results.Ok(job);
+});
+
+app.MapPost("/api/jobs/classify-pending", async (
+    JobClassificationService classificationService,
+    CancellationToken ct,
+    int maxAiCalls = 5) =>
+{
+    var result = await classificationService.ClassifyPendingAsync(Math.Clamp(maxAiCalls, 1, 20), ct);
+    return Results.Ok(result);
 });
 
 app.Run();

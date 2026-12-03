@@ -1,0 +1,222 @@
+using JobPulse.Api.Data;
+using JobPulse.Api.Models;
+using JobPulse.Api.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace JobPulse.Tests;
+
+public class JobClassificationServiceTests
+{
+    private sealed class FakeJobClassifier : IJobClassifier
+    {
+        private readonly Func<JobPosting, JobClassification> _responder;
+        public FakeJobClassifier(Func<JobPosting, JobClassification> responder)
+        {
+            _responder = responder;
+        }
+        
+        public Task<JobClassification> ClassifyAsync(JobPosting job, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(_responder(job));
+        }
+    }
+    
+    private static JobPulseDbContext CreateInMemoryDb()
+    {
+        var options = new DbContextOptionsBuilder<JobPulseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        return new JobPulseDbContext(options);
+    }
+
+    [Fact]
+    public async Task PersistenceTest()
+    {
+        await using var db = CreateInMemoryDb();
+        db.JobPostings.AddRange(new List<JobPosting>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Praktikum Eventmanagement",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "Planung von Events und Marketing"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Software Engineer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "Experience with C# and PostgreSQL"
+            }
+        });
+        
+        await db.SaveChangesAsync();
+
+        var filter = new RegexTechJobFilter(Options.Create(new TechJobFilterOptions
+            { Keywords = ["C#", ".NET", "Software Engineer"] }));
+
+        var jobClassifier = new FakeJobClassifier((_) =>  new JobClassification(
+            RequiresGerman: false,
+            TechStack: ["C#", "PostgreSQL"],
+            CloudProvider: "AWS",
+            MatchScore: 85,
+            MissingSkills: [],
+            Summary: "Good .NET fit"));
+
+        var classificationService =
+            new JobClassificationService(db, filter, jobClassifier, NullLogger<JobClassificationService>.Instance);
+
+        var result = await classificationService.ClassifyPendingAsync();
+        
+        Assert.Equal(1, result.FilteredOut);
+        Assert.Equal(1, result.Classified);
+        Assert.Equal(0, result.Failed);
+        var marketing = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Praktikum Eventmanagement");
+        Assert.Equal(0, marketing?.MatchScore);
+        Assert.NotNull(marketing?.ClassifiedAt);
+        var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Software Engineer");
+        Assert.Equal(85, software?.MatchScore);
+        Assert.NotNull(software?.ClassifiedAt);
+    }
+
+    [Fact]
+    public async Task MaxAiCallsTest()
+    {
+        await using var db = CreateInMemoryDb();
+        db.JobPostings.AddRange(new List<JobPosting>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Senior .NET Backend Engineer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "",
+                PublishedAt = DateTimeOffset.UtcNow.AddHours(-1)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Software Engineer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "Experience with C# and PostgreSQL",
+                PublishedAt = DateTimeOffset.UtcNow.AddHours(-2)
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Platform Developer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "We run microservices in Docker containers",
+                PublishedAt = DateTimeOffset.UtcNow.AddHours(-3)
+            }
+        });
+        
+        await db.SaveChangesAsync();
+
+        var filter = new RegexTechJobFilter(Options.Create(new TechJobFilterOptions
+            { Keywords = ["C#", ".NET", "Software Engineer", "Backend", "Platform"] }));
+
+        var jobClassifier = new FakeJobClassifier((_) =>  new JobClassification(
+            RequiresGerman: false,
+            TechStack: ["C#", "PostgreSQL"],
+            CloudProvider: "AWS",
+            MatchScore: 85,
+            MissingSkills: [],
+            Summary: "Good .NET fit"));
+
+        var classificationService =
+            new JobClassificationService(db, filter, jobClassifier, NullLogger<JobClassificationService>.Instance);
+        
+        var result = await classificationService.ClassifyPendingAsync(2);
+        
+        Assert.Equal(2, result.Classified);
+        Assert.Equal(0, result.FilteredOut);
+        Assert.Equal(0, result.Failed);
+        var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Platform Developer");
+        Assert.Null(software?.ClassifiedAt);
+        Assert.Equal(1, await db.JobPostings.CountAsync(j => j.ClassifiedAt == null));
+    }
+
+    [Fact]
+    public async Task ClassifyFailedTest()
+    {
+        await using var db = CreateInMemoryDb();
+        db.JobPostings.AddRange(new List<JobPosting>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Platform Developer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "We run microservices in Docker containers"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Software Engineer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "Experience with C# and PostgreSQL"
+            }
+        });
+        
+        await db.SaveChangesAsync();
+
+        var filter = new RegexTechJobFilter(Options.Create(new TechJobFilterOptions
+            { Keywords = ["C#", ".NET", "Software Engineer", "Platform"] }));
+        
+        var jobClassifier = new FakeJobClassifier((job) =>
+        {
+            if (job.Title == "Platform Developer")
+            {
+                throw new HttpRequestException("Simulated failure");
+            }
+
+            return new JobClassification(false, ["C#"], "AWS", 85, [], "Good fit");
+        });
+
+        var classificationService =
+            new JobClassificationService(db, filter, jobClassifier, NullLogger<JobClassificationService>.Instance);
+        
+        var result = await classificationService.ClassifyPendingAsync();
+        
+        Assert.Equal(1, result.Classified);
+        Assert.Equal(0, result.FilteredOut);
+        Assert.Equal(1, result.Failed);
+        var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Software Engineer");
+        Assert.NotNull(software?.ClassifiedAt);
+        var failure = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Platform Developer");
+        Assert.Null(failure?.ClassifiedAt);
+    }
+}
