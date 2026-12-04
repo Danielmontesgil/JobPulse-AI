@@ -10,7 +10,8 @@ public class RegexTechJobFilterTests
     {
         var options = Options.Create(new TechJobFilterOptions
         {
-            Keywords = ["C#", ".NET", "Backend", "Docker", "Go", "Software Engineer"]
+            Keywords = ["C#", ".NET", "Backend", "Docker", "Go", "Software Engineer", "Unity"],
+            ExcludeKeywords = ["Wir suchen", "Werkstudent", "Praktikum"]
         });
         return new RegexTechJobFilter(options);
     }
@@ -62,6 +63,26 @@ public class RegexTechJobFilterTests
         Assert.False(filter.IsMatch(job));
     }
 
+    [Theory]
+    [InlineData("Backend Developer C# / .NET", "Wir suchen einen Entwickler...")]
+    [InlineData("Werkstudent Unity Developer", "English-speaking team")]
+    public void IsMatch_ExcludedKeywords_ReturnsFalse(string title, string description)
+    {
+        var filter = CreateDefaultFilter();
+        var job = CreateJob(title, description);
+        
+        Assert.False(filter.IsMatch(job));
+    }
+
+    [Fact]
+    public void IsMatch_EnglishJobWithGenderMarker_ReturnsTrue()
+    {
+        var filter = CreateDefaultFilter();
+        var job = CreateJob("Backend Engineer (m/w/d)", "C# and ASP.NET Core");
+        
+        Assert.True(filter.IsMatch(job));
+    }
+        
     [Fact]
     public void IsMatch_EmptyOrWhitespaceKeywords_ReturnsFalse()
     {
