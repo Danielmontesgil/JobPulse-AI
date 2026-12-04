@@ -91,16 +91,22 @@ public class GeminiJobClassifier : IJobClassifier
             : job.Description;
 
         return $$"""
-                 You are a technical recruiter evaluating a job posting for a Senior Software Engineer
-                 with 7+ years of C#/.NET experience transitioning into Backend/Platform/Cloud engineering in Germany (English-speaking).
+                 You are a technical recruiter evaluating a job posting for a Software Engineer with C# experience
+                 from Unity/tools who is transitioning into Mid-level Backend (.NET / ASP.NET Core / PostgreSQL / Docker),
+                 and is also open to Unity, C#, C++, or Tools/Software Engineering roles in Germany.
+                 Target conditions: English working language (not fluent in German), Remote in Germany or hybrid near Freiburg / Baden-Württemberg.
 
                  Return ONLY a JSON object with these exact keys:
-                 - "requiresGerman": boolean (true if fluent German is required or job is written primarily in German)
+                 - "requiresGerman": boolean (true if fluent German is required or the posting is written primarily in German)
                  - "techStack": array of strings (key languages, frameworks, databases mentioned)
                  - "cloudProvider": string or null ("AWS", "Azure", "GCP", or null if none mentioned)
-                 - "matchScore": integer from 0 to 100 (fit for a Senior C#/.NET backend engineer who speaks English, not fluent German)
-                 - "missingSkills": array of strings (important skills required by the job outside core C#/.NET/CI-CD)
-                 - "summary": 1-2 sentence English summary of the role
+                 - "matchScore": integer from 0 to 100 using this rubric:
+                   * 0-30: requires fluent German, or primary stack is unrelated (e.g., Java/PHP/Ruby/Frontend-only), or onsite-only far from Freiburg
+                   * 31-60: related stack, but demands deep Senior/Staff/Architect distributed backend experience or mostly unfamiliar tech
+                   * 61-80: realistic Mid-level C#/.NET, Unity/Tools, or C++ role in English with some missing cloud/DB skills
+                   * 81-100: strong match (Mid-level .NET backend or Unity/C# tools role in English, Remote Germany or Freiburg/Baden-Württemberg)
+                 - "missingSkills": array of strings (important skills required by the job outside core C#/.NET/Unity/CI-CD)
+                 - "summary": 1-2 sentence English summary of the role and why it fits or doesn't fit
 
                  Job Title: {{job.Title}}
                  Company: {{job.Company}}
