@@ -44,6 +44,8 @@ public class JobIngestionWorker : BackgroundService
             await ingestion.IngestArbeitnowAsync(stoppingToken);
             var classificationService = scope.ServiceProvider.GetRequiredService<JobClassificationService>();
             await classificationService.ClassifyPendingAsync(_options.MaxAiCallsPerRun, stoppingToken);
+            var notificationService = scope.ServiceProvider.GetRequiredService<JobNotificationService>();
+            await notificationService.NotifyAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

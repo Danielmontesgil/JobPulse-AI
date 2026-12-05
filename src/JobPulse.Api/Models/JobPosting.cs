@@ -21,4 +21,5 @@ public class JobPosting
     public string? Summary { get; set; }
     public DateTimeOffset? ClassifiedAt { get; set; }
     public int ClassificationFailures { get; set; }
+    public DateTimeOffset? NotifiedAt { get; set; }
 }

@@ -63,6 +63,9 @@ namespace JobPulse.Api.Migrations
                     b.PrimitiveCollection<List<string>>("MissingSkills")
                         .HasColumnType("text[]");
 
+                    b.Property<DateTimeOffset?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
