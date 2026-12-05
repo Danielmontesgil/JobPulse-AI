@@ -28,7 +28,7 @@ public class JobClassificationService
         var classified = 0;
         
         var toClassify = await _dbContext.JobPostings
-            .Where(j => j.ClassifiedAt == null)
+            .Where(j => j.ClassifiedAt == null && j.ClassificationFailures < 3)
             .OrderByDescending(j=>j.PublishedAt)
             .ToListAsync(ct);
 
@@ -67,6 +67,7 @@ public class JobClassificationService
                 catch (Exception e)
                 {
                     failed++;
+                    jobPosting.ClassificationFailures++;
                     _logger.LogError(e, "Failed to classify job {JobId} ({Title})", jobPosting.Id, jobPosting.Title);
                 }
             }

@@ -29,6 +29,9 @@ namespace JobPulse.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ClassificationFailures")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("ClassifiedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -219,4 +219,56 @@ public class JobClassificationServiceTests
         var failure = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Platform Developer");
         Assert.Null(failure?.ClassifiedAt);
     }
+    
+    [Fact]
+    public async Task ClassificationFailuresTest()
+    {
+        await using var db = CreateInMemoryDb();
+        
+        db.JobPostings.AddRange(new List<JobPosting>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Platform Developer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "We run microservices in Docker containers",
+                ClassificationFailures = 3
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Source = "Arbeitnow",
+                ExternalId = Guid.NewGuid().ToString(),
+                Title = "Software Engineer",
+                Company = "Test GmbH",
+                Location = "Berlin",
+                Url = "https://example.com/job",
+                Description = "Experience with C# and PostgreSQL",
+                ClassificationFailures = 0
+            }
+        });
+        
+        await db.SaveChangesAsync();
+
+        var filter = new RegexTechJobFilter(Options.Create(new TechJobFilterOptions
+            { Keywords = ["C#", ".NET", "Software Engineer", "Platform"] }));
+        
+        var jobClassifier = new FakeJobClassifier((job) => throw new HttpRequestException("Simulated failure"));
+        
+        var classificationService =
+            new JobClassificationService(db, filter, jobClassifier, NullLogger<JobClassificationService>.Instance);
+        
+        var result = await classificationService.ClassifyPendingAsync();
+        
+        Assert.Equal(0, result.Classified);
+        Assert.Equal(0, result.FilteredOut);
+        Assert.Equal(1, result.Failed);
+        var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Software Engineer");
+        Assert.Equal(1, software?.ClassificationFailures);
+    }
 }

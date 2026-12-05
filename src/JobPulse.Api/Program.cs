@@ -25,6 +25,7 @@ builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
 });
+builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
 if (builder.Configuration.GetValue<bool>("Worker:Enabled", true))
 {
     builder.Services.AddHostedService<JobIngestionWorker>();

@@ -1,24 +1,34 @@
 using JobPulse.Api.Services;
+using Microsoft.Extensions.Options;
 
 namespace JobPulse.Api.Workers;
 
+public class WorkerOptions
+{
+    public bool Enabled { get; set; } = true;
+    public int IntervalMinutes { get; set; } = 120;
+    public int MaxAiCallsPerRun { get; set; } = 5;
+}
+
 public class JobIngestionWorker : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly WorkerOptions _options;
     private readonly ILogger<JobIngestionWorker> _logger;
 
-    public JobIngestionWorker(IServiceScopeFactory scopeFactory, ILogger<JobIngestionWorker> logger)
+    public JobIngestionWorker(IServiceScopeFactory scopeFactory, IOptions<WorkerOptions> options, ILogger<JobIngestionWorker> logger)
     {
         _scopeFactory = scopeFactory;
+        _options = options.Value;
         _logger = logger;
+        _logger.LogInformation("Interval: {Interval}, MaxAICalls: {MaxAiCalls}", _options.IntervalMinutes, _options.MaxAiCallsPerRun);
     }
     
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await RunOnceAsync(stoppingToken);
 
-        using var timer = new PeriodicTimer(Interval);
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(Math.Max(1, _options.IntervalMinutes)));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             await RunOnceAsync(stoppingToken);
@@ -33,7 +43,7 @@ public class JobIngestionWorker : BackgroundService
             var ingestion = scope.ServiceProvider.GetRequiredService<JobIngestionService>();
             await ingestion.IngestArbeitnowAsync(stoppingToken);
             var classificationService = scope.ServiceProvider.GetRequiredService<JobClassificationService>();
-            await classificationService.ClassifyPendingAsync(ct:stoppingToken);
+            await classificationService.ClassifyPendingAsync(_options.MaxAiCallsPerRun, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

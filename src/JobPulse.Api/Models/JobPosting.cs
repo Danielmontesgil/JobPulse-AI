@@ -20,4 +20,5 @@ public class JobPosting
     public List<string>? MissingSkills { get; set; }
     public string? Summary { get; set; }
     public DateTimeOffset? ClassifiedAt { get; set; }
+    public int ClassificationFailures { get; set; }
 }
