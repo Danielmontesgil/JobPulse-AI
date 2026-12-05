@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jobpulse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # Notice: NO "ports:" here -> Postgres is only reachable inside Docker's private network
+    volumes:
+      - jobpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: jobpulse-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5150:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ApplyMigrationsOnStartup: "true"
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Gemini__ApiKey: ${GEMINI_API_KEY}
+      Worker__Enabled: "true"
+      Worker__IntervalMinutes: ${WORKER_INTERVAL_MINUTES:-120}
+      Worker__MaxAiCallsPerRun: ${WORKER_MAX_AI_CALLS:-5}
+
+volumes:
+  jobpulse_pgdata:
