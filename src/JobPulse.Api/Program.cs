@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<JobPulseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddHttpClient<ArbeitnowClient>(client =>
+builder.Services.AddHttpClient<IJobSource, ArbeitnowClient>(client =>
 {
     client.BaseAddress = new Uri("https://www.arbeitnow.com/");
     client.Timeout = TimeSpan.FromSeconds(15);
@@ -74,7 +74,7 @@ app.MapGet("/api/info", () => Results.Ok(new
 
 app.MapPost("/api/jobs/ingest", async (JobIngestionService ingestion, CancellationToken ct) =>
 {
-    var result = await ingestion.IngestArbeitnowAsync(ct);
+    var result = await ingestion.IngestJobSourcesAsync(ct);
     return Results.Ok(result);
 });
 

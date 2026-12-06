@@ -9,57 +9,62 @@ public record IngestionResult(int Fetched, int Inserted, int Skipped);
 
 public class JobIngestionService
 {
-    private const string SourceName = "Arbeitnow";
-    private readonly ArbeitnowClient _arbeitnowClient;
+    private readonly IEnumerable<IJobSource> _jobSources;
     private readonly JobPulseDbContext _db;
     private readonly ILogger<JobIngestionService> _logger;
     
-    public JobIngestionService(ArbeitnowClient arbeitnowClient, JobPulseDbContext jobPulseDbContext,
+    public JobIngestionService(IEnumerable<IJobSource> jobSources, JobPulseDbContext jobPulseDbContext,
         ILogger<JobIngestionService> logger)
     {
-        _arbeitnowClient = arbeitnowClient;
+        _jobSources = jobSources;
         _db = jobPulseDbContext;
         _logger = logger;
     }
 
-    public async Task<IngestionResult> IngestArbeitnowAsync(CancellationToken cancellationToken = default)
+    public async Task<IngestionResult> IngestJobSourcesAsync(CancellationToken cancellationToken = default)
     {
-        var remoteJobs = await _arbeitnowClient.FetchJobsAsync(cancellationToken);
-        
-        var existingIds = await _db.JobPostings
-            .Where(j => j.Source == SourceName)
-            .Select(j => j.ExternalId)
-            .ToHashSetAsync(cancellationToken);
-        
-        var newPostings = remoteJobs
-            .Where(j => !existingIds.Contains(j.Slug))
-            .DistinctBy(j => j.Slug)
-            .Select(j => new JobPosting
-            {
-                Id = Guid.NewGuid(),
-                Source = SourceName,
-                ExternalId = j.Slug,
-                Title = j.Title,
-                Company = j.CompanyName,
-                Location = j.Location,
-                Remote = j.Remote,
-                Url = j.Url,
-                Description = j.Description,
-                PublishedAt = DateTimeOffset.FromUnixTimeSeconds(j.CreatedAt),
-                IngestedAt = DateTimeOffset.UtcNow
-            })
-            .ToList();
-        
-        if (newPostings.Count > 0)
+        var remoteTotal = 0;
+        var newPostingTotal = 0;
+        var skipped = 0;
+        foreach (var jobSource in _jobSources)
         {
-            _db.JobPostings.AddRange(newPostings);
-            await _db.SaveChangesAsync(cancellationToken);
-        }
-        
-        var skipped = remoteJobs.Count - newPostings.Count;
-        _logger.LogInformation("Ingested Arbeitnow jobs: Fetched={Fetched}, Inserted={Inserted}, Skipped={Skipped}",
-            remoteJobs.Count, newPostings.Count, skipped);
+            try
+            {
+                var remoteJobs = await jobSource.FetchJobsAsync(cancellationToken);
 
-        return new IngestionResult(remoteJobs.Count, newPostings.Count, skipped);
+                var existingIds = await _db.JobPostings
+                    .Where(j => j.Source == jobSource.SourceName)
+                    .Select(j => j.ExternalId)
+                    .ToHashSetAsync(cancellationToken);
+
+                var newPostings = remoteJobs
+                    .Where(j => !existingIds.Contains(j.ExternalId))
+                    .DistinctBy(j => j.ExternalId)
+                    .ToList();
+
+                if (newPostings.Count > 0)
+                {
+                    _db.JobPostings.AddRange(newPostings);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+
+                skipped += remoteJobs.Count - newPostings.Count;
+                remoteTotal += remoteJobs.Count;
+                newPostingTotal += newPostings.Count;
+                _logger.LogInformation("Ingested {SourceName} jobs: Fetched={Fetched}, Inserted={Inserted}, Skipped={Skipped}",
+                    jobSource.SourceName, remoteJobs.Count, newPostings.Count, remoteJobs.Count - newPostings.Count);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Ingested jobs failed in Source: {SourceName}", jobSource.SourceName);
+            }
+            
+        }
+
+        return new IngestionResult(remoteTotal, newPostingTotal, skipped);
     }
 }

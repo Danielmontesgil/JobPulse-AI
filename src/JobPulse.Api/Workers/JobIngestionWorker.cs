@@ -41,7 +41,7 @@ public class JobIngestionWorker : BackgroundService
         {
             using var scope = _scopeFactory.CreateScope();
             var ingestion = scope.ServiceProvider.GetRequiredService<JobIngestionService>();
-            await ingestion.IngestArbeitnowAsync(stoppingToken);
+            await ingestion.IngestJobSourcesAsync(stoppingToken);
             var classificationService = scope.ServiceProvider.GetRequiredService<JobClassificationService>();
             await classificationService.ClassifyPendingAsync(_options.MaxAiCallsPerRun, stoppingToken);
             var notificationService = scope.ServiceProvider.GetRequiredService<JobNotificationService>();
