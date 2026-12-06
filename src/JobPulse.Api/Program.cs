@@ -13,6 +13,11 @@ builder.Services.AddHttpClient<IJobSource, ArbeitnowClient>(client =>
     client.BaseAddress = new Uri("https://www.arbeitnow.com/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddHttpClient<IJobSource, RemotiveClient>(client =>
+{
+    client.BaseAddress = new Uri("https://remotive.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddScoped<JobIngestionService>();
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
 builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
