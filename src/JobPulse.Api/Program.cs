@@ -1,6 +1,7 @@
 using JobPulse.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using JobPulse.Api.Clients;
+using JobPulse.Api.Security;
 using JobPulse.Api.Services;
 using JobPulse.Api.Workers;
 
@@ -50,6 +51,8 @@ builder.Services.Configure<TechJobFilterOptions>(builder.Configuration.GetSectio
 builder.Services.AddSingleton<IJobFilter, RegexTechJobFilter>();
 builder.Services.AddScoped<JobClassificationService>();
 
+builder.Services.Configure<ApiSecurityOptions>(builder.Configuration.GetSection("Security"));
+
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("ApplyMigrationsOnStartup"))
@@ -86,7 +89,7 @@ app.MapPost("/api/jobs/ingest", async (JobIngestionService ingestion, Cancellati
 {
     var result = await ingestion.IngestJobSourcesAsync(ct);
     return Results.Ok(result);
-});
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.MapGet("/api/jobs", async (
     JobPulseDbContext db,
@@ -144,7 +147,7 @@ app.MapPost("/api/jobs/{id:guid}/classify", async (
     }
 
     return Results.Ok(job);
-});
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.MapPost("/api/jobs/classify-pending", async (
     JobClassificationService classificationService,
@@ -153,6 +156,6 @@ app.MapPost("/api/jobs/classify-pending", async (
 {
     var result = await classificationService.ClassifyPendingAsync(Math.Clamp(maxAiCalls, 1, 20), ct);
     return Results.Ok(result);
-});
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.Run();

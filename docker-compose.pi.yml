@@ -28,6 +28,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ApplyMigrationsOnStartup: "true"
+      Security__AdminApiKey: ${ADMIN_API_KEY:-}
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Gemini__ApiKey: ${GEMINI_API_KEY}
       Worker__Enabled: "true"
