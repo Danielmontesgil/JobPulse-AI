@@ -1,0 +1,3 @@
+namespace JobPulse.Api.Models;
+
+public record JobSummaryDto(Guid Id, string Source, string Title, string Company, string Location, bool Remote, string? Summary, string Url, int? MatchScore);

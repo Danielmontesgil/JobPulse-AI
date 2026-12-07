@@ -31,9 +31,11 @@ public class JobIngestionService
             try
             {
                 var remoteJobs = await jobSource.FetchJobsAsync(cancellationToken);
+                
+                var remoteIds = remoteJobs.Select(j => j.ExternalId).Distinct().ToList();
 
                 var existingIds = await _db.JobPostings
-                    .Where(j => j.Source == jobSource.SourceName)
+                    .Where(j => j.Source == jobSource.SourceName && remoteIds.Contains(j.ExternalId))
                     .Select(j => j.ExternalId)
                     .ToHashSetAsync(cancellationToken);
 

@@ -14,5 +14,16 @@ public class JobPulseDbContext : DbContext
         modelBuilder.Entity<JobPosting>()
             .HasIndex(j => new { j.Source, j.ExternalId })
             .IsUnique();
+        
+        modelBuilder.Entity<JobPosting>()
+            .HasIndex(j => j.ClassifiedAt)
+            .HasFilter("\"ClassifiedAt\" IS NULL");
+        
+        modelBuilder.Entity<JobPosting>()
+            .HasIndex(j => j.NotifiedAt)
+            .HasFilter("\"NotifiedAt\" IS NULL");
+        
+        modelBuilder.Entity<JobPosting>()
+            .HasIndex(j => new { j.MatchScore, j.PublishedAt });
     }
 }

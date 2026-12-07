@@ -1,6 +1,7 @@
 using JobPulse.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using JobPulse.Api.Clients;
+using JobPulse.Api.Models;
 using JobPulse.Api.Security;
 using JobPulse.Api.Services;
 using JobPulse.Api.Workers;
@@ -114,6 +115,7 @@ app.MapGet("/api/jobs", async (
         .OrderByDescending(j => j.MatchScore)
         .ThenByDescending(j => j.PublishedAt)
         .Take(Math.Clamp(limit, 1, 100))
+        .Select(j => new JobSummaryDto(j.Id, j.Source, j.Title, j.Company, j.Location, j.Remote, j.Summary, j.Url, j.MatchScore))
         .ToListAsync(ct);
 
     return Results.Ok(jobs);

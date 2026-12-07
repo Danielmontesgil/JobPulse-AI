@@ -95,6 +95,14 @@ namespace JobPulse.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClassifiedAt")
+                        .HasFilter("\"ClassifiedAt\" IS NULL");
+
+                    b.HasIndex("NotifiedAt")
+                        .HasFilter("\"NotifiedAt\" IS NULL");
+
+                    b.HasIndex("MatchScore", "PublishedAt");
+
                     b.HasIndex("Source", "ExternalId")
                         .IsUnique();
 
