@@ -29,6 +29,15 @@ public class DiscordJobNotifier : IJobNotifier
             _logger.LogWarning("No WebhookUrl set for DiscordJobNotifier");
             return false;
         }
+        
+        if (!Uri.TryCreate(_options.WebhookUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || 
+            (!string.Equals(uri.Host, "discord.com", StringComparison.OrdinalIgnoreCase)
+             && !string.Equals(uri.Host, "discordapp.com", StringComparison.OrdinalIgnoreCase)) ||
+            !uri.AbsolutePath.StartsWith("/api/webhooks/"))
+        {
+            _logger.LogWarning("The uri is suspicious");
+            return false;
+        }
 
         var message = $"""
                        **[{job.MatchScore}/100] {job.Title}** — {job.Company}
@@ -37,16 +46,25 @@ public class DiscordJobNotifier : IJobNotifier
                        Url: {job.Url}
                        """;
 
-        var payload = new { content = message };
-
+        if (message.Length > 2000)
+        {
+            message = message[..1997] + "...";
+        }
+        
+        var payload = new
+        {
+            content = message,
+            allowed_mentions = new { parse = Array.Empty<string>() }
+        };
+        
         using var response = await _httpClient.PostAsJsonAsync(_options.WebhookUrl, payload, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogError("Discord Notifier error {StatusCode}: {Body}", (int)response.StatusCode, errorBody);
+            _logger.LogError("Discord Notifier error {StatusCode}: {Body}", (int)response.StatusCode,
+                errorBody);
             response.EnsureSuccessStatusCode();
         }
-        
         return true;
     }
 }
