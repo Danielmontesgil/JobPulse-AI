@@ -30,6 +30,7 @@ public class JobClassificationService
         var toClassify = await _dbContext.JobPostings
             .Where(j => j.ClassifiedAt == null && j.ClassificationFailures < 3)
             .OrderByDescending(j=>j.PublishedAt)
+            .Take(500)
             .ToListAsync(ct);
 
         foreach (var jobPosting in toClassify)
@@ -59,6 +60,9 @@ public class JobClassificationService
                     jobPosting.Summary = classification.Summary;
                     jobPosting.ClassifiedAt = DateTimeOffset.UtcNow;
                     classified++;
+                    
+                    await _dbContext.SaveChangesAsync(ct);
+                    
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -72,7 +76,7 @@ public class JobClassificationService
                 }
             }
         }
-
+        
         await _dbContext.SaveChangesAsync(ct);
         
         _logger.LogInformation("Classified Jobs: FilteredOut={FilteredOut}, Classified={Classified}, Failed={Failed}",

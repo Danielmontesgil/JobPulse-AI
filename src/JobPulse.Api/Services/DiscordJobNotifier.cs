@@ -57,7 +57,7 @@ public class DiscordJobNotifier : IJobNotifier
             allowed_mentions = new { parse = Array.Empty<string>() }
         };
         
-        using var response = await _httpClient.PostAsJsonAsync(_options.WebhookUrl, payload, cancellationToken);
+        using var response = await _httpClient.PostAsJsonAsync(uri, payload, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);

@@ -21,12 +21,11 @@ public class ApiKeyEndpointFilter : IEndpointFilter
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         context.HttpContext.Request.Headers.TryGetValue("X-Api-Key", out var providedKey);
-        
-        var providedBytes = Encoding.UTF8.GetBytes(providedKey.ToString());
-        var expectedBytes = Encoding.UTF8.GetBytes(_options.AdminApiKey);
-        
         if (!string.IsNullOrWhiteSpace(_options.AdminApiKey) && !string.IsNullOrWhiteSpace(providedKey))
         {
+            var providedBytes = Encoding.UTF8.GetBytes(providedKey.ToString());
+            var expectedBytes = Encoding.UTF8.GetBytes(_options.AdminApiKey);
+            
             if (CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes))
             {
                 return await next(context);
