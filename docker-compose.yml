@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: jobpulse_dev_password
       POSTGRES_DB: jobpulse
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - jobpulse_pgdata:/var/lib/postgresql/data
 volumes:

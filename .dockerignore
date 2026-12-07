@@ -5,3 +5,10 @@
 AGENTS.md
 .vs
 .idea
+.env
+.env.*
+secrets.json
+*.pem
+*.key
+appsettings.*.Local.json
+tests/

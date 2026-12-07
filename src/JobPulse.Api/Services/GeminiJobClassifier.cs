@@ -53,6 +53,10 @@ public class GeminiJobClassifier : IJobClassifier
 
     public async Task<JobClassification> ClassifyAsync(JobPosting job, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+        {
+            throw new InvalidOperationException("Gemini API key is not configured.");
+        }
         var url = $"v1beta/models/{_options.Model}:generateContent";
 
         var payload = new
