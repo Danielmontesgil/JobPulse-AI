@@ -14,7 +14,7 @@ public class GeminiOptions
 public class GeminiJobClassifier : IJobClassifier
 {
     private const string SystemPrompt = """
-                                             You are a technical recruiter evaluating a job posting for a Software Engineer with C# experience
+                                         You are a technical recruiter evaluating a job posting for a Software Engineer with C# experience
                                          from Unity/tools who is transitioning into Mid-level Backend (.NET / ASP.NET Core / PostgreSQL / Docker),
                                          and is also open to Unity, C#, C++, or Tools/Software Engineering roles in Germany.
                                          Target conditions: English working language (not fluent in German), Remote in Germany or hybrid near Freiburg / Baden-Württemberg.
