@@ -23,6 +23,10 @@ public class JobIngestionService
 
     public async Task<IngestionResult> IngestJobSourcesAsync(CancellationToken cancellationToken = default)
     {
+        var activeProfile = await _db.CandidateProfiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == CandidateProfile.ActiveProfileId, cancellationToken);
+
         var remoteTotal = 0;
         var newPostingTotal = 0;
         var skipped = 0;
@@ -30,7 +34,7 @@ public class JobIngestionService
         {
             try
             {
-                var remoteJobs = await jobSource.FetchJobsAsync(cancellationToken);
+                var remoteJobs = await jobSource.FetchJobsAsync(activeProfile, cancellationToken);
                 
                 var remoteIds = remoteJobs.Select(j => j.ExternalId).Distinct().ToList();
 

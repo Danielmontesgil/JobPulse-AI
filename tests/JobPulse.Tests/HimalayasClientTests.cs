@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using JobPulse.Api.Clients;
+using JobPulse.Api.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace JobPulse.Tests;
@@ -124,5 +125,56 @@ public class HimalayasClientTests
 
         var worldwideJob = Assert.Single(jobs, j => j.ExternalId.EndsWith("unity-3"));
         Assert.Equal("Worldwide", worldwideJob.Location);
+    }
+
+    [Fact]
+    public async Task FetchJobsAsync_WithCandidateProfile_UsesProfileKeywordsCappedAtFive()
+    {
+        var requestedUris = new List<string>();
+        var client = CreateClient(req =>
+        {
+            requestedUris.Add(req.RequestUri!.PathAndQuery);
+            return """{ "jobs": [] }""";
+        });
+
+        var profile = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Keywords = ["Rust", "Go", "rust", " ", "Kubernetes", "PostgreSQL", "Docker", "Terraform", "AWS"]
+        };
+
+        await client.FetchJobsAsync(profile);
+
+        Assert.Equal(5, requestedUris.Count);
+        Assert.Contains(requestedUris, u => u.EndsWith("q=Rust"));
+        Assert.Contains(requestedUris, u => u.EndsWith("q=Go"));
+        Assert.Contains(requestedUris, u => u.EndsWith("q=Kubernetes"));
+        Assert.Contains(requestedUris, u => u.EndsWith("q=PostgreSQL"));
+        Assert.Contains(requestedUris, u => u.EndsWith("q=Docker"));
+        Assert.DoesNotContain(requestedUris, u => u.Contains("Terraform"));
+    }
+
+    [Fact]
+    public async Task FetchJobsAsync_WithEmptyProfileKeywords_FallsBackToDefaultQueries()
+    {
+        var requestedUris = new List<string>();
+        var client = CreateClient(req =>
+        {
+            requestedUris.Add(req.RequestUri!.PathAndQuery);
+            return """{ "jobs": [] }""";
+        });
+
+        var emptyProfile = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Keywords = ["", "  "]
+        };
+
+        await client.FetchJobsAsync(emptyProfile);
+
+        Assert.Equal(3, requestedUris.Count);
+        Assert.Contains(requestedUris, u => u.Contains("q=C%23"));
+        Assert.Contains(requestedUris, u => u.Contains("q=.NET"));
+        Assert.Contains(requestedUris, u => u.Contains("q=Unity"));
     }
 }

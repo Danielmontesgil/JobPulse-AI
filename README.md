@@ -100,5 +100,5 @@ docker compose -f docker-compose.pi.yml up -d --build
 - [x] **Phase 6:** Multi-source `IJobSource` Architecture (Arbeitnow + Remotive + Himalayas) + Discord Webhook Alerts (`NotifiedAt`) + 24/7 Raspberry Pi 5 Deployment
 - [x] **Phase 7:** Security & DB Hardening (`X-Api-Key` Endpoint Filter, Discord/Prompt-Injection Hardening, PostgreSQL Partial/Composite Indexes, SQL-Filtered Dedup, `JobSummaryDto`)
 - [x] **Phase 8:** Observability & Filter Transparency (`FilterReason`, `GET /api/jobs/stats` SQL `GROUP BY`, `?filteredOnly=true`, expanded unit test coverage)
-- [x] **Phase 9:** Dynamic Candidate Profile from CV (`CandidateProfile` in PostgreSQL, in-memory `PdfPig` PDF extraction, SHA-256 `CvHash` deduplication with `X-Profile-Cache`, dynamic regex pre-filter & Gemini prompt)
-- [ ] **Phase 10:** Relational `JobApplication` tracking (Foreign Key + `JOIN` + `EXPLAIN ANALYZE`), additional legal job sources (Jobicy, Greenhouse public boards), and dynamic `HimalayasClient` queries
+- [x] **Phase 9:** Dynamic Candidate Profile from CV (`CandidateProfile` in PostgreSQL, in-memory `PdfPig` PDF extraction, SHA-256 `CvHash` deduplication with `X-Profile-Cache`, dynamic regex pre-filter, Gemini prompt, and `HimalayasClient` search queries)
+- [ ] **Phase 10:** Relational `JobApplication` tracking (Foreign Key + `JOIN` + `EXPLAIN ANALYZE`) and additional legal job sources (Jobicy, Greenhouse public boards)

@@ -4,7 +4,9 @@ namespace JobPulse.Api.Clients;
 
 public class HimalayasClient : IJobSource
 {
-    private static readonly string[] SearchQueries = ["C#", ".NET", "Unity"]; 
+    private const int MaxSearchQueries = 5;
+    private static readonly string[] DefaultSearchQueries = ["C#", ".NET", "Unity"];
+
     public string SourceName => "Himalayas";
     private readonly HttpClient _httpClient;
     private readonly ILogger<HimalayasClient> _logger;
@@ -15,17 +17,22 @@ public class HimalayasClient : IJobSource
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<JobPosting>> FetchJobsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<JobPosting>> FetchJobsAsync(
+        CandidateProfile? profile = null,
+        CancellationToken cancellationToken = default)
     {
+        var searchQueries = ResolveSearchQueries(profile);
         var jobs = new List<HimalayasJob>();
-        foreach (var searchQuery in SearchQueries)
+
+        foreach (var searchQuery in searchQueries)
         {
             var requestUri = "jobs/api/search?country=Germany&q=" + Uri.EscapeDataString(searchQuery);
             var response = await _httpClient.GetFromJsonAsync<HimalayasResponse>(requestUri, cancellationToken);
-            jobs.AddRange(response?.Jobs ?? []);
-            _logger.LogInformation("Fetched {Count} jobs from Himalayas", jobs.Count);
+            var queryJobs = response?.Jobs ?? [];
+            jobs.AddRange(queryJobs);
+            _logger.LogInformation("Fetched {Count} jobs from Himalayas for query {Query}", queryJobs.Count, searchQuery);
         }
-        
+
         return jobs.DistinctBy(j => j.Id)
             .Select(j => new JobPosting
             {
@@ -43,5 +50,22 @@ public class HimalayasClient : IJobSource
                 IngestedAt = DateTimeOffset.UtcNow
             })
             .ToList();
+    }
+
+    private static IReadOnlyList<string> ResolveSearchQueries(CandidateProfile? profile)
+    {
+        if (profile is null || profile.Keywords.Count == 0)
+        {
+            return DefaultSearchQueries;
+        }
+
+        var queries = profile.Keywords
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxSearchQueries)
+            .ToList();
+
+        return queries.Count > 0 ? queries : DefaultSearchQueries;
     }
 }

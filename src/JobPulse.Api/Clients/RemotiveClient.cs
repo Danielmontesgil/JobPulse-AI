@@ -14,7 +14,9 @@ public class RemotiveClient : IJobSource
         _httpClient = httpClient;
         _logger = logger;
     }
-    public async Task<IReadOnlyList<JobPosting>> FetchJobsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<JobPosting>> FetchJobsAsync(
+        CandidateProfile? profile = null,
+        CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.GetFromJsonAsync<RemotiveResponse>("api/remote-jobs?category=software-dev", cancellationToken);
         var jobs = response?.Jobs ?? [];

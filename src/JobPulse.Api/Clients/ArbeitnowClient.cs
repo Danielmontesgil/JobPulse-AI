@@ -15,6 +15,7 @@ public class ArbeitnowClient : IJobSource
     }
     
     public async Task<IReadOnlyList<JobPosting>> FetchJobsAsync(
+        CandidateProfile? profile = null,
         CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.GetFromJsonAsync<ArbeitnowResponse>("api/job-board-api", cancellationToken);
