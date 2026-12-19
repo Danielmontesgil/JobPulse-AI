@@ -13,5 +13,5 @@ public record JobClassification(
 
 public interface IJobClassifier
 {
-    Task<JobClassification> ClassifyAsync(JobPosting job, CancellationToken cancellationToken = default);
+    Task<JobClassification> ClassifyAsync(JobPosting job, CandidateProfile? profile = null, CancellationToken cancellationToken = default);
 }

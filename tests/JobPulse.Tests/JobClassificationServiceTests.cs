@@ -17,7 +17,7 @@ public class JobClassificationServiceTests
             _responder = responder;
         }
         
-        public Task<JobClassification> ClassifyAsync(JobPosting job, CancellationToken cancellationToken = default)
+        public Task<JobClassification> ClassifyAsync(JobPosting job, CandidateProfile? profile = null, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(_responder(job));
         }
@@ -274,5 +274,54 @@ public class JobClassificationServiceTests
         Assert.Equal(1, result.Failed);
         var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Software Engineer");
         Assert.Equal(1, software?.ClassificationFailures);
+    }
+
+    [Fact]
+    public async Task ClassifyPendingAsync_LoadsActiveProfileAndPassesToFilterAndClassifier()
+    {
+        await using var db = CreateInMemoryDb();
+        db.CandidateProfiles.Add(new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Rust systems engineer",
+            Keywords = ["Rust"],
+            ExcludeKeywords = ["Junior"]
+        });
+        db.JobPostings.Add(new JobPosting
+        {
+            Id = Guid.NewGuid(),
+            Source = "Himalayas",
+            ExternalId = "rust-1",
+            Title = "Backend Engineer",
+            Company = "Systems GmbH",
+            Location = "Remote Germany",
+            Url = "https://example.com/rust",
+            Description = "Writing distributed systems in Rust"
+        });
+        await db.SaveChangesAsync();
+
+        // Default config only has C#, NOT Rust — proves active DB profile overrides config
+        var filter = new RegexTechJobFilter(Options.Create(new TechJobFilterOptions { Keywords = ["C#"] }));
+
+        CandidateProfile? receivedProfile = null;
+        var classifier = new CapturingJobClassifier(profile =>
+        {
+            receivedProfile = profile;
+            return new JobClassification(false, ["Rust"], "AWS", 90, [], "Great Rust fit.");
+        });
+
+        var service = new JobClassificationService(db, filter, classifier, NullLogger<JobClassificationService>.Instance);
+        var result = await service.ClassifyPendingAsync();
+
+        Assert.Equal(1, result.Classified);
+        Assert.Equal(0, result.FilteredOut);
+        Assert.NotNull(receivedProfile);
+        Assert.Equal("Rust systems engineer", receivedProfile!.Summary);
+    }
+
+    private sealed class CapturingJobClassifier(Func<CandidateProfile?, JobClassification> responder) : IJobClassifier
+    {
+        public Task<JobClassification> ClassifyAsync(JobPosting job, CandidateProfile? profile = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(responder(profile));
     }
 }

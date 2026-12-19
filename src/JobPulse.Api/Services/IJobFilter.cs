@@ -6,5 +6,5 @@ public record JobFilterResult(bool IsMatch, string? Reason);
 
 public interface IJobFilter
 {
-    JobFilterResult Evaluate(JobPosting job);
+    JobFilterResult Evaluate(JobPosting job, CandidateProfile? profile = null);
 }

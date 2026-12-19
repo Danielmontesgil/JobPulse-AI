@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using JobPulse.Api.Data;
+using JobPulse.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace JobPulse.Api.Services;
@@ -28,6 +29,10 @@ public class JobClassificationService
         var failed = 0;
         var classified = 0;
 
+        var activeProfile = await _dbContext.CandidateProfiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == CandidateProfile.ActiveProfileId, ct);
+
         var toClassify = await _dbContext.JobPostings
             .Where(j => j.ClassifiedAt == null && j.ClassificationFailures < 3)
             .OrderByDescending(j => j.PublishedAt)
@@ -39,7 +44,7 @@ public class JobClassificationService
             JobFilterResult filterResult;
             try
             {
-                filterResult = _filter.Evaluate(jobPosting);
+                filterResult = _filter.Evaluate(jobPosting, activeProfile);
             }
             catch (RegexMatchTimeoutException ex)
             {
@@ -65,7 +70,7 @@ public class JobClassificationService
 
                 try
                 {
-                    var classification = await _jobClassifier.ClassifyAsync(jobPosting, ct);
+                    var classification = await _jobClassifier.ClassifyAsync(jobPosting, activeProfile, ct);
                     jobPosting.RequiresGerman = classification.RequiresGerman;
                     jobPosting.TechStack = classification.TechStack;
                     jobPosting.CloudProvider = classification.CloudProvider;

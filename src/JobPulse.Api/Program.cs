@@ -1,4 +1,6 @@
 using JobPulse.Api.Data;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using JobPulse.Api.Clients;
 using JobPulse.Api.Models;
@@ -37,6 +39,18 @@ builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
 });
+builder.Services.AddSingleton<ICvTextExtractor, PdfPigCvTextExtractor>();
+builder.Services.AddHttpClient<IProfileExtractor, GeminiProfileExtractor>(client =>
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+})
+.AddStandardResilienceHandler(options =>
+{
+    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+});
+builder.Services.AddScoped<CandidateProfileService>();
 builder.Services.Configure<NotifierOptions>(builder.Configuration.GetSection("Notifier"));
 builder.Services.AddHttpClient<IJobNotifier, DiscordJobNotifier>(client =>
 {
@@ -164,7 +178,11 @@ app.MapPost("/api/jobs/{id:guid}/classify", async (
 
     if (job.ClassifiedAt is null || force)
     {
-        var classification = await classifier.ClassifyAsync(job, ct);
+        var activeProfile = await db.CandidateProfiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == CandidateProfile.ActiveProfileId, ct);
+
+        var classification = await classifier.ClassifyAsync(job, activeProfile, ct);
         job.RequiresGerman = classification.RequiresGerman;
         job.TechStack = classification.TechStack;
         job.CloudProvider = classification.CloudProvider;
@@ -188,5 +206,121 @@ app.MapPost("/api/jobs/classify-pending", async (
     var result = await classificationService.ClassifyPendingAsync(Math.Clamp(maxAiCalls, 1, 20), ct);
     return Results.Ok(result);
 }).AddEndpointFilter<ApiKeyEndpointFilter>();
+
+app.MapGet("/api/profile", async (CandidateProfileService profileService, CancellationToken ct) =>
+{
+    var profile = await profileService.GetActiveAsync(ct);
+
+    return profile is null
+        ? Results.NotFound(new { error = "No candidate profile configured yet." })
+        : Results.Ok(profile);
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
+
+app.MapPut("/api/profile", async (
+    CandidateProfileUpdateDto dto,
+    CandidateProfileService profileService,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(dto.Summary))
+    {
+        return Results.BadRequest(new { error = "Profile summary is required." });
+    }
+
+    var profile = await profileService.UpsertManualAsync(dto, ct);
+    return Results.Ok(profile);
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
+
+app.MapPost("/api/profile/from-cv", async (
+    HttpContext httpContext,
+    ICvTextExtractor cvExtractor,
+    CandidateProfileService profileService,
+    CancellationToken ct,
+    bool force = false) =>
+{
+    const long maxPdfBytes = 2 * 1024 * 1024;
+    const int maxMultipartBytes = (int)(maxPdfBytes + 64 * 1024);
+    var request = httpContext.Request;
+    string cvText;
+
+    if (request.HasFormContentType)
+    {
+        IFormCollection form;
+        try
+        {
+            var formOptions = new FormOptions
+            {
+                MultipartBodyLengthLimit = maxMultipartBytes,
+                MemoryBufferThreshold = maxMultipartBytes
+            };
+            form = await request.ReadFormAsync(formOptions, ct);
+        }
+        catch (InvalidDataException)
+        {
+            return Results.BadRequest(new { error = "Invalid multipart form data or file exceeds the 2 MB size limit." });
+        }
+
+        var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+        if (file is null || file.Length == 0)
+        {
+            return Results.BadRequest(new { error = "Upload a non-empty PDF file in form field 'file'." });
+        }
+
+        if (file.Length > maxPdfBytes)
+        {
+            return Results.BadRequest(new { error = "PDF file exceeds the 2 MB size limit." });
+        }
+
+        await using var uploadStream = file.OpenReadStream();
+        using var memoryStream = new MemoryStream((int)file.Length);
+        await uploadStream.CopyToAsync(memoryStream, ct);
+        memoryStream.Position = 0;
+
+        try
+        {
+            cvText = cvExtractor.ExtractTextFromPdf(memoryStream);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+    else if (request.HasJsonContentType())
+    {
+        CvTextRequest? body;
+        try
+        {
+            body = await request.ReadFromJsonAsync<CvTextRequest>(ct);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Results.BadRequest(new { error = "Invalid JSON payload. Expected { \"cvText\": \"...\" }." });
+        }
+
+        if (body is null || string.IsNullOrWhiteSpace(body.CvText))
+        {
+            return Results.BadRequest(new { error = "Provide non-empty 'cvText' in JSON or upload a PDF file." });
+        }
+
+        cvText = body.CvText;
+    }
+    else
+    {
+        return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+    }
+
+    try
+    {
+        var result = await profileService.ExtractAndSaveFromCvTextAsync(cvText, force, ct);
+        httpContext.Response.Headers["X-Profile-Cache"] = result.FromCache ? "hit" : "miss";
+        return Results.Ok(result.Profile);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status502BadGateway);
+    }
+})
+.WithMetadata(new RequestSizeLimitAttribute(2 * 1024 * 1024 + 64 * 1024))
+.DisableAntiforgery()
+.AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.Run();

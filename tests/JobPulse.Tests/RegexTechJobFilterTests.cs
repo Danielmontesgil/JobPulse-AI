@@ -110,4 +110,72 @@ public class RegexTechJobFilterTests
         Assert.False(result.IsMatch);
         Assert.Equal("No tech keywords configured", result.Reason);
     }
+
+    [Fact]
+    public void Evaluate_WithCandidateProfile_OverridesDefaultKeywordsAndRefreshesWhenUpdatedAtChanges()
+    {
+        var filter = CreateDefaultFilter(); // Default has C#, .NET, etc., NOT Rust
+        var rustJob = CreateJob("Backend Engineer", "Building services in Rust and Tokio");
+        var pythonJob = CreateJob("Data Engineer", "Building pipelines in Python");
+
+        var profileV1 = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Rust engineer",
+            Keywords = ["Rust"],
+            ExcludeKeywords = ["Junior"],
+            UpdatedAt = new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero)
+        };
+
+        Assert.True(filter.Evaluate(rustJob, profileV1).IsMatch);
+        Assert.False(filter.Evaluate(pythonJob, profileV1).IsMatch);
+
+        var juniorRustJob = CreateJob("Junior Rust Developer", "Rust services");
+        var excluded = filter.Evaluate(juniorRustJob, profileV1);
+        Assert.False(excluded.IsMatch);
+        Assert.Equal("Excluded by: Junior", excluded.Reason);
+
+        var profileV2 = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Python engineer",
+            Keywords = ["Python"],
+            ExcludeKeywords = [],
+            UpdatedAt = new DateTimeOffset(2026, 12, 19, 11, 0, 0, TimeSpan.Zero)
+        };
+
+        Assert.False(filter.Evaluate(rustJob, profileV2).IsMatch);
+        Assert.True(filter.Evaluate(pythonJob, profileV2).IsMatch);
+
+        // Same UpdatedAt as profileV2, different keywords — fingerprint cache must still refresh
+        var profileV3SameTimestamp = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Go engineer",
+            Keywords = ["Golang"],
+            ExcludeKeywords = [],
+            UpdatedAt = profileV2.UpdatedAt
+        };
+        var goJob = CreateJob("Backend Engineer", "Golang microservices");
+        Assert.True(filter.Evaluate(goJob, profileV3SameTimestamp).IsMatch);
+        Assert.False(filter.Evaluate(pythonJob, profileV3SameTimestamp).IsMatch);
+    }
+
+    [Fact]
+    public void Evaluate_WithProfileEmptyKeywords_FallsBackToDefaultConfig()
+    {
+        var filter = CreateDefaultFilter();
+        var dotnetJob = CreateJob("Backend Engineer", "C# and .NET");
+        var emptyProfile = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Engineer",
+            Keywords = []
+        };
+
+        var result = filter.Evaluate(dotnetJob, emptyProfile);
+
+        Assert.True(result.IsMatch);
+        Assert.Null(result.Reason);
+    }
 }

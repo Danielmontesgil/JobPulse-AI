@@ -6,11 +6,16 @@ namespace JobPulse.Api.Data;
 public class JobPulseDbContext : DbContext 
 {
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();
+    public DbSet<CandidateProfile> CandidateProfiles => Set<CandidateProfile>();
     
     public JobPulseDbContext(DbContextOptions<JobPulseDbContext> options) : base(options) { }
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<CandidateProfile>()
+            .Property(p => p.Id)
+            .ValueGeneratedNever();
+
         modelBuilder.Entity<JobPosting>()
             .HasIndex(j => new { j.Source, j.ExternalId })
             .IsUnique();

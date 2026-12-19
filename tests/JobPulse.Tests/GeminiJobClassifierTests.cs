@@ -106,4 +106,37 @@ public class GeminiJobClassifierTests
 
         await Assert.ThrowsAsync<HttpRequestException>(() => classifier.ClassifyAsync(SampleJob));
     }
+
+    [Fact]
+    public async Task ClassifyAsync_WithCandidateProfile_SendsDynamicSystemInstruction()
+    {
+        string? capturedBody = null;
+        var classifier = CreateClassifier(request =>
+        {
+            capturedBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return GeminiOkResponse(new
+            {
+                requiresGerman = false, techStack = new[] { "Rust" }, cloudProvider = "AWS",
+                matchScore = 88, missingSkills = Array.Empty<string>(), summary = "Strong Rust match."
+            });
+        });
+
+        var profile = new CandidateProfile
+        {
+            Id = CandidateProfile.ActiveProfileId,
+            Summary = "Mid-level Rust systems engineer.",
+            TargetRoles = ["Backend Engineer", "Systems Engineer"],
+            TargetSeniority = "Mid-level (exclude Junior/Intern)",
+            PreferredLocations = "Remote Germany",
+            Languages = "English (fluent)",
+            Keywords = ["Rust", "PostgreSQL", "Docker"]
+        };
+
+        await classifier.ClassifyAsync(SampleJob, profile);
+
+        Assert.NotNull(capturedBody);
+        Assert.Contains("Mid-level Rust systems engineer.", capturedBody);
+        Assert.Contains("Mid-level (exclude Junior/Intern)", capturedBody);
+        Assert.Contains("Rust, PostgreSQL, Docker", capturedBody);
+    }
 }
