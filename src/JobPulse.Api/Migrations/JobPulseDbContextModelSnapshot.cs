@@ -50,6 +50,9 @@ namespace JobPulse.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("FilterReason")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("IngestedAt")
                         .HasColumnType("timestamp with time zone");
 

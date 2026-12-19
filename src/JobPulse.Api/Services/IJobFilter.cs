@@ -2,7 +2,9 @@ using JobPulse.Api.Models;
 
 namespace JobPulse.Api.Services;
 
+public record JobFilterResult(bool IsMatch, string? Reason);
+
 public interface IJobFilter
 {
-    bool IsMatch(JobPosting job);
+    JobFilterResult Evaluate(JobPosting job);
 }

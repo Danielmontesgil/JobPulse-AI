@@ -14,33 +14,36 @@ public class RegexTechJobFilter : IJobFilter
 {
     private readonly Regex? _regexIncluded;
     private readonly Regex? _regexExcluded;
-    
+
     public RegexTechJobFilter(IOptions<TechJobFilterOptions> options)
     {
         _regexIncluded = BuildRegex(options.Value.Keywords);
         _regexExcluded = BuildRegex(options.Value.ExcludeKeywords);
     }
 
-    public bool IsMatch(JobPosting job)
+    public JobFilterResult Evaluate(JobPosting job)
     {
         if (_regexIncluded is null)
         {
-            return false;
+            return new JobFilterResult(false, "No tech keywords configured");
         }
 
-        if (_regexExcluded == null)
+        if (_regexExcluded is not null)
         {
-            return Matches(_regexIncluded, job);
+            var excludedMatch = FindMatch(_regexExcluded, job);
+            if (excludedMatch is not null)
+            {
+                return new JobFilterResult(false, $"Excluded by: {excludedMatch}");
+            }
         }
 
-        var excluded = Matches(_regexExcluded, job);
-        
-        if (excluded)
+        var includedMatch = FindMatch(_regexIncluded, job);
+        if (includedMatch is not null)
         {
-            return false;
+            return new JobFilterResult(true, null);
         }
 
-        return Matches(_regexIncluded, job);
+        return new JobFilterResult(false, "No matching tech keyword");
     }
 
     private static Regex? BuildRegex(List<string> keywords)
@@ -54,14 +57,31 @@ public class RegexTechJobFilter : IJobFilter
         {
             return null;
         }
-        
+
         var pattern = $"(?<!\\w)(?:{string.Join('|', escaped)})(?!\\w)";
         return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
     }
 
-    private static bool Matches(Regex regex, JobPosting job)
+    private static string? FindMatch(Regex regex, JobPosting job)
     {
-        return (!string.IsNullOrEmpty(job.Title) && regex.IsMatch(job.Title))
-               || (!string.IsNullOrEmpty(job.Description) && regex.IsMatch(job.Description));
+        if (!string.IsNullOrEmpty(job.Title))
+        {
+            var titleMatch = regex.Match(job.Title);
+            if (titleMatch.Success)
+            {
+                return titleMatch.Value;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(job.Description))
+        {
+            var descMatch = regex.Match(job.Description);
+            if (descMatch.Success)
+            {
+                return descMatch.Value;
+            }
+        }
+
+        return null;
     }
 }

@@ -32,64 +32,82 @@ public class RegexTechJobFilterTests
     [InlineData("Senior .NET Backend Engineer", "")]
     [InlineData("Software Engineer", "Experience with C# and PostgreSQL")]
     [InlineData("Platform Developer", "We run microservices in Docker containers")]
-    public void IsMatch_MatchingTechJobs_ReturnsTrue(string title, string description)
+    public void Evaluate_MatchingTechJobs_ReturnsMatchWithNullReason(string title, string description)
     {
         var filter = CreateDefaultFilter();
         var job = CreateJob(title, description);
 
-        Assert.True(filter.IsMatch(job));
+        var result = filter.Evaluate(job);
+
+        Assert.True(result.IsMatch);
+        Assert.Null(result.Reason);
     }
 
     [Theory]
-    [InlineData("Praktikum Eventmanagement", "Planung von Events und Marketing")]
     [InlineData("Operations Coordinator", "Customer scheduling and field support")]
     [InlineData("Sales Manager (m/w/d)", "B2B enterprise sales in DACH")]
-    public void IsMatch_NonTechJobs_ReturnsFalse(string title, string description)
+    public void Evaluate_NonTechJobs_ReturnsNoMatchingKeywordReason(string title, string description)
     {
         var filter = CreateDefaultFilter();
         var job = CreateJob(title, description);
 
-        Assert.False(filter.IsMatch(job));
+        var result = filter.Evaluate(job);
+
+        Assert.False(result.IsMatch);
+        Assert.Equal("No matching tech keyword", result.Reason);
     }
 
     [Theory]
     [InlineData("Network Administrator", "Good communication skills and Internet access")]
     [InlineData("Marketing Specialist", "Going forward with cabinet and magnet campaigns")]
-    public void IsMatch_WordBoundaryFalsePositives_ReturnsFalse(string title, string description)
+    public void Evaluate_WordBoundaryFalsePositives_ReturnsFalse(string title, string description)
     {
         var filter = CreateDefaultFilter();
         var job = CreateJob(title, description);
 
-        Assert.False(filter.IsMatch(job));
+        var result = filter.Evaluate(job);
+
+        Assert.False(result.IsMatch);
+        Assert.Equal("No matching tech keyword", result.Reason);
     }
 
     [Theory]
-    [InlineData("Backend Developer C# / .NET", "Wir suchen einen Entwickler...")]
-    [InlineData("Werkstudent Unity Developer", "English-speaking team")]
-    public void IsMatch_ExcludedKeywords_ReturnsFalse(string title, string description)
+    [InlineData("Backend Developer C# / .NET", "Wir suchen einen Entwickler...", "Excluded by: Wir suchen")]
+    [InlineData("Werkstudent Unity Developer", "English-speaking team", "Excluded by: Werkstudent")]
+    [InlineData("Praktikum Eventmanagement", "Planung von Events", "Excluded by: Praktikum")]
+    public void Evaluate_ExcludedKeywords_ReturnsFalseWithMatchedKeywordReason(string title, string description, string expectedReason)
     {
         var filter = CreateDefaultFilter();
         var job = CreateJob(title, description);
-        
-        Assert.False(filter.IsMatch(job));
+
+        var result = filter.Evaluate(job);
+
+        Assert.False(result.IsMatch);
+        Assert.Equal(expectedReason, result.Reason);
     }
 
     [Fact]
-    public void IsMatch_EnglishJobWithGenderMarker_ReturnsTrue()
+    public void Evaluate_EnglishJobWithGenderMarker_ReturnsTrue()
     {
         var filter = CreateDefaultFilter();
         var job = CreateJob("Backend Engineer (m/w/d)", "C# and ASP.NET Core");
-        
-        Assert.True(filter.IsMatch(job));
+
+        var result = filter.Evaluate(job);
+
+        Assert.True(result.IsMatch);
+        Assert.Null(result.Reason);
     }
-        
+
     [Fact]
-    public void IsMatch_EmptyOrWhitespaceKeywords_ReturnsFalse()
+    public void Evaluate_EmptyOrWhitespaceKeywords_ReturnsFalseWithNotConfiguredReason()
     {
         var options = Options.Create(new TechJobFilterOptions { Keywords = ["", "   "] });
         var filter = new RegexTechJobFilter(options);
         var job = CreateJob("Senior .NET Backend Engineer", "C# and Docker");
 
-        Assert.False(filter.IsMatch(job));
+        var result = filter.Evaluate(job);
+
+        Assert.False(result.IsMatch);
+        Assert.Equal("No tech keywords configured", result.Reason);
     }
 }

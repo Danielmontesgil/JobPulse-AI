@@ -86,9 +86,13 @@ public class JobClassificationServiceTests
         var marketing = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Praktikum Eventmanagement");
         Assert.Equal(0, marketing?.MatchScore);
         Assert.NotNull(marketing?.ClassifiedAt);
+        Assert.Equal("No matching tech keyword", marketing?.FilterReason);
+        Assert.Null(marketing?.Summary);
         var software = await db.JobPostings.FirstOrDefaultAsync(j => j.Title == "Software Engineer");
         Assert.Equal(85, software?.MatchScore);
         Assert.NotNull(software?.ClassifiedAt);
+        Assert.Null(software?.FilterReason);
+        Assert.Equal("Good .NET fit", software?.Summary);
     }
 
     [Fact]

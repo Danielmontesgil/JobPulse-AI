@@ -97,7 +97,8 @@ app.MapGet("/api/jobs", async (
     CancellationToken ct,
     int limit = 20,
     bool? englishOnly = null,
-    int? minScore = null) =>
+    int? minScore = null,
+    bool? filteredOnly = null) =>
 {
     var query = db.JobPostings.AsNoTracking().AsQueryable();
 
@@ -111,14 +112,41 @@ app.MapGet("/api/jobs", async (
         query = query.Where(j => j.MatchScore >= minScore.Value);
     }
 
+    if (filteredOnly == true)
+    {
+        query = query.Where(j => j.FilterReason != null);
+    }
+
     var jobs = await query
         .OrderByDescending(j => j.MatchScore)
         .ThenByDescending(j => j.PublishedAt)
         .Take(Math.Clamp(limit, 1, 100))
-        .Select(j => new JobSummaryDto(j.Id, j.Source, j.Title, j.Company, j.Location, j.Remote, j.Summary, j.Url, j.MatchScore))
+        .Select(j => new JobSummaryDto(
+            j.Id, j.Source, j.Title, j.Company, j.Location, j.Remote,
+            j.Summary, j.FilterReason, j.Url, j.MatchScore, j.ClassifiedAt))
         .ToListAsync(ct);
 
     return Results.Ok(jobs);
+});
+
+app.MapGet("/api/jobs/stats", async (JobPulseDbContext db, CancellationToken ct) =>
+{
+    var stats = await db.JobPostings
+        .AsNoTracking()
+        .GroupBy(j => j.Source)
+        .OrderByDescending(g => g.Count())
+        .Select(g => new SourceStatsDto(
+            g.Key,
+            g.Count(),
+            g.Count(j => j.ClassifiedAt == null && j.ClassificationFailures < 3),
+            g.Count(j => j.FilterReason != null),
+            g.Count(j => j.ClassifiedAt != null && j.FilterReason == null),
+            g.Count(j => j.NotifiedAt != null),
+            g.Count(j => j.ClassifiedAt == null && j.ClassificationFailures >= 3),
+            g.Max(j => j.MatchScore)))
+        .ToListAsync(ct);
+
+    return Results.Ok(stats);
 });
 
 app.MapPost("/api/jobs/{id:guid}/classify", async (
@@ -143,6 +171,7 @@ app.MapPost("/api/jobs/{id:guid}/classify", async (
         job.MatchScore = classification.MatchScore;
         job.MissingSkills = classification.MissingSkills;
         job.Summary = classification.Summary;
+        job.FilterReason = null;
         job.ClassifiedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync(ct);

@@ -22,4 +22,5 @@ public class JobPosting
     public DateTimeOffset? ClassifiedAt { get; set; }
     public int ClassificationFailures { get; set; }
     public DateTimeOffset? NotifiedAt { get; set; }
+    public string? FilterReason { get; set; }
 }
