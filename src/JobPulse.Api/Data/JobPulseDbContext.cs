@@ -7,6 +7,7 @@ public class JobPulseDbContext : DbContext
 {
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<CandidateProfile> CandidateProfiles => Set<CandidateProfile>();
+    public DbSet<JobApplication> JobApplications => Set<JobApplication>();
     
     public JobPulseDbContext(DbContextOptions<JobPulseDbContext> options) : base(options) { }
     
@@ -30,5 +31,22 @@ public class JobPulseDbContext : DbContext
         
         modelBuilder.Entity<JobPosting>()
             .HasIndex(j => new { j.MatchScore, j.PublishedAt });
+
+        modelBuilder.Entity<JobApplication>(entity =>
+        {
+            entity.HasIndex(a => a.JobPostingId)
+                .IsUnique();
+
+            entity.HasIndex(a => a.Status);
+
+            entity.Property(a => a.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32);
+
+            entity.HasOne(a => a.JobPosting)
+                .WithOne()
+                .HasForeignKey<JobApplication>(a => a.JobPostingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }

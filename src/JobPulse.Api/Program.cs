@@ -27,6 +27,11 @@ builder.Services.AddHttpClient<IJobSource, HimalayasClient>(client =>
     client.BaseAddress = new Uri("https://himalayas.app/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddHttpClient<IJobSource, JobicyClient>(client =>
+{
+    client.BaseAddress = new Uri("https://jobicy.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddScoped<JobIngestionService>();
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
 builder.Services.AddHttpClient<IJobClassifier, GeminiJobClassifier>(client =>
@@ -51,6 +56,7 @@ builder.Services.AddHttpClient<IProfileExtractor, GeminiProfileExtractor>(client
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
 });
 builder.Services.AddScoped<CandidateProfileService>();
+builder.Services.AddScoped<JobApplicationService>();
 builder.Services.Configure<NotifierOptions>(builder.Configuration.GetSection("Notifier"));
 builder.Services.AddHttpClient<IJobNotifier, DiscordJobNotifier>(client =>
 {
@@ -205,6 +211,49 @@ app.MapPost("/api/jobs/classify-pending", async (
 {
     var result = await classificationService.ClassifyPendingAsync(Math.Clamp(maxAiCalls, 1, 20), ct);
     return Results.Ok(result);
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
+
+app.MapPut("/api/jobs/{id:guid}/application", async (
+    Guid id,
+    JobApplicationUpsertDto dto,
+    JobApplicationService applicationService,
+    CancellationToken ct) =>
+{
+    if (!JobApplicationService.TryParseStatus(dto.Status, out var status))
+    {
+        return Results.BadRequest(new { error = $"Invalid status '{dto.Status}'. {JobApplicationService.ValidStatusesMessage}" });
+    }
+
+    if (dto.Notes is not null && dto.Notes.Length > JobApplicationService.MaxNotesLength)
+    {
+        return Results.BadRequest(new { error = $"Notes cannot exceed {JobApplicationService.MaxNotesLength} characters." });
+    }
+
+    var result = await applicationService.UpsertAsync(id, status, dto.Notes, dto.AppliedAt, ct);
+    return result is null
+        ? Results.NotFound(new { error = $"Job {id} not found." })
+        : Results.Ok(result);
+}).AddEndpointFilter<ApiKeyEndpointFilter>();
+
+app.MapGet("/api/applications", async (
+    JobApplicationService applicationService,
+    CancellationToken ct,
+    string? status = null,
+    int limit = 100) =>
+{
+    ApplicationStatus? parsedStatus = null;
+    if (!string.IsNullOrWhiteSpace(status))
+    {
+        if (!JobApplicationService.TryParseStatus(status, out var validStatus))
+        {
+            return Results.BadRequest(new { error = $"Invalid status '{status}'. {JobApplicationService.ValidStatusesMessage}" });
+        }
+
+        parsedStatus = validStatus;
+    }
+
+    var applications = await applicationService.ListAsync(parsedStatus, limit, ct);
+    return Results.Ok(applications);
 }).AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.MapGet("/api/profile", async (CandidateProfileService profileService, CancellationToken ct) =>

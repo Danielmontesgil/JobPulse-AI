@@ -67,6 +67,39 @@ namespace JobPulse.Api.Migrations
                     b.ToTable("CandidateProfiles");
                 });
 
+            modelBuilder.Entity("JobPulse.Api.Models.JobApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("JobPostingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobPostingId")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("JobApplications");
+                });
+
             modelBuilder.Entity("JobPulse.Api.Models.JobPosting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -154,6 +187,17 @@ namespace JobPulse.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("JobPostings");
+                });
+
+            modelBuilder.Entity("JobPulse.Api.Models.JobApplication", b =>
+                {
+                    b.HasOne("JobPulse.Api.Models.JobPosting", "JobPosting")
+                        .WithOne()
+                        .HasForeignKey("JobPulse.Api.Models.JobApplication", "JobPostingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("JobPosting");
                 });
 #pragma warning restore 612, 618
         }
