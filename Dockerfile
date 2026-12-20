@@ -19,7 +19,12 @@ USER app
 
 COPY --from=build /app/publish .
 
-ENV ASPNETCORE_URLS=http://+:8080
+ARG GIT_SHA=local
+ARG BUILD_TIME=local
+
+ENV ASPNETCORE_URLS=http://+:8080 \
+    App__GitSha=$GIT_SHA \
+    App__BuildTime=$BUILD_TIME
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "JobPulse.Api.dll"]

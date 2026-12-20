@@ -99,12 +99,19 @@ app.MapGet("/health", async (JobPulseDbContext db, CancellationToken ct) =>
         : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 
-app.MapGet("/api/info", () => Results.Ok(new
+app.MapGet("/api/info", () =>
 {
-    name = "JobPulse-AI",
-    version = "0.1.0",
-    environment = app.Environment.EnvironmentName
-}));
+    var gitSha = app.Configuration["App:GitSha"] ?? "local";
+    var shortSha = gitSha.Length > 7 ? gitSha[..7] : gitSha;
+    return Results.Ok(new
+    {
+        name = "JobPulse-AI",
+        version = "0.1.0",
+        commit = shortSha,
+        builtAt = app.Configuration["App:BuildTime"] ?? "local",
+        environment = app.Environment.EnvironmentName
+    });
+});
 
 app.MapPost("/api/jobs/ingest", async (JobIngestionService ingestion, CancellationToken ct) =>
 {

@@ -17,7 +17,8 @@ services:
       retries: 10
 
   api:
-    build: .
+    # Pulls the pre-built ARM64 image published by GitHub Actions (override JOBPULSE_IMAGE to pin a sha-... tag for rollback)
+    image: ${JOBPULSE_IMAGE:-ghcr.io/danielmontesgil/jobpulse-api:latest}
     container_name: jobpulse-api
     restart: unless-stopped
     depends_on:
