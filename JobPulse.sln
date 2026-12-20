@@ -8,6 +8,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{22240BC5
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobPulse.Tests", "tests\JobPulse.Tests\JobPulse.Tests.csproj", "{1E8D29B5-4778-44CC-968B-623E32FFE477}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobPulse.IntegrationTests", "tests\JobPulse.IntegrationTests\JobPulse.IntegrationTests.csproj", "{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -22,8 +24,13 @@ Global
 		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E8D29B5-4778-44CC-968B-623E32FFE477}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{1E8D29B5-4778-44CC-968B-623E32FFE477} = {22240BC5-4BBE-4C9A-A89E-B9CDE19C4033}
+		{A3D7F1E2-9C4B-4E81-B6A5-3F2E1D0C9B8A} = {22240BC5-4BBE-4C9A-A89E-B9CDE19C4033}
 	EndGlobalSection
 EndGlobal

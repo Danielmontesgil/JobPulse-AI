@@ -138,7 +138,8 @@ app.MapGet("/api/jobs", async (
     }
 
     var jobs = await query
-        .OrderByDescending(j => j.MatchScore)
+        .OrderByDescending(j => j.MatchScore.HasValue)
+        .ThenByDescending(j => j.MatchScore)
         .ThenByDescending(j => j.PublishedAt)
         .Take(Math.Clamp(limit, 1, 100))
         .Select(j => new JobSummaryDto(
@@ -373,3 +374,5 @@ app.MapPost("/api/profile/from-cv", async (
 .AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.Run();
+
+public partial class Program;
