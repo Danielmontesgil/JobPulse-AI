@@ -6,12 +6,13 @@ Built both as a daily personal job radar for the English-speaking tech market in
 
 ## Tech Stack & Architecture
 - **Backend:** C# / ASP.NET Core Minimal API (`.NET 9`) with `JobSummaryDto` / `SourceStatsDto` projections, `AsNoTracking()` read queries, and thin endpoints delegating business logic to testable services.
-- **Multi-Source Ingestion (`IJobSource`):** Pluggable source architecture registered via DI (`IEnumerable<IJobSource>`) with per-source error isolation and SQL-filtered deduplication. Currently includes **Arbeitnow**, **Remotive**, and **Himalayas** typed `HttpClient` implementations.
+- **Multi-Source Ingestion (`IJobSource`):** Pluggable source architecture registered via DI (`IEnumerable<IJobSource>`) with per-source error isolation and SQL-filtered deduplication. Currently includes **Arbeitnow**, **Remotive**, **Himalayas** (dynamic profile-driven search queries), and **Jobicy** (unified remote Europe/dev API) typed `HttpClient` implementations.
 - **Dynamic Candidate Profile from CV (`CandidateProfileService`):**
   - Accepts either a **PDF upload** (`multipart/form-data`, extracted strictly in RAM via `PdfPig` with `%PDF-` magic-byte validation, 20-page / 20k-char caps, and a 2 MB `FormOptions.MemoryBufferThreshold` + `RequestSizeLimit` so raw CVs never touch disk or logs) or plain-text JSON.
   - Uses **SHA-256 content-hash deduplication (`CvHash`)** with line-ending normalization (`X-Profile-Cache: hit | miss`, `?force=true` override) so repeated uploads skip Gemini at 0 tokens while preserving manual `PUT /api/profile` tweaks.
   - Feeds both the regex pre-filter and Gemini's `system_instruction` dynamically from PostgreSQL, with a clean fallback to `appsettings.json` defaults when no profile is configured.
-- **Database:** PostgreSQL 16 + Entity Framework Core (`Npgsql`, code-first migrations, composite `UNIQUE` index on `(Source, ExternalId)`, partial indexes on `ClassifiedAt IS NULL` and `NotifiedAt IS NULL`, composite index on `(MatchScore, PublishedAt)`, native `text[]` columns, `CandidateProfiles` table, and persistent state tracking via `ClassifiedAt`, `FilterReason`, `ClassificationFailures`, and `NotifiedAt`).
+- **Database:** PostgreSQL 16 + Entity Framework Core (`Npgsql`, code-first migrations, composite `UNIQUE` index on `(Source, ExternalId)`, partial indexes on `ClassifiedAt IS NULL` and `NotifiedAt IS NULL`, composite index on `(MatchScore, PublishedAt)`, native `text[]` columns, `CandidateProfiles` table, `JobApplications` relational table with `Restrict` Foreign Key to `JobPostings` + `UNIQUE` `JobPostingId` + `Status` index, and persistent state tracking via `ClassifiedAt`, `FilterReason`, `ClassificationFailures`, and `NotifiedAt`).
+- **Relational Application Tracking (`JobApplicationService`):** Tracks application lifecycle (`Saved`, `Applied`, `Interview`, `Offer`, `Rejected`) in PostgreSQL with a `DeleteBehavior.Restrict` Foreign Key to `JobPostings`, automatic UTC `AppliedAt` timestamps, and SQL `INNER JOIN` DTO projections verified with PostgreSQL `EXPLAIN ANALYZE` (`Bitmap Index Scan` + `PK_JobPostings` `Index Scan`).
 - **Two-Stage AI Pipeline:**
   1. **Zero-token pre-filter (`RegexTechJobFilter`):** Word-boundary lookaround regex with dynamic `Keywords` + `ExcludeKeywords`, thread-safe `volatile` content-fingerprinted regex caching, 200ms ReDoS timeout, and exact `FilterReason` tracking (e.g., `"Excluded by: Werkstudent"` or `"No matching tech keyword"`).
   2. **Structured LLM classification (`GeminiJobClassifier`):** Typed `HttpClient` calling Google Gemini with dynamic `system_instruction` + `<job_posting>` delimiters (prompt-injection isolation), `responseMimeType: "application/json"`, explicit scoring rubric, score clamping, persistent max-retry limit (`ClassificationFailures < 3`), per-item persistence, and `Microsoft.Extensions.Http.Resilience` timeouts/retries/circuit breaker.
@@ -35,6 +36,8 @@ Built both as a daily personal job radar for the English-speaking tech market in
 | `GET` | `/api/profile` | `X-Api-Key` | Returns the active `CandidateProfile` stored in PostgreSQL |
 | `PUT` | `/api/profile` | `X-Api-Key` | Manually creates or updates the active `CandidateProfile` (preserves `CvHash`) |
 | `POST` | `/api/profile/from-cv` | `X-Api-Key` | Extracts and saves a `CandidateProfile` from a PDF upload (`multipart/form-data`, `file`, <= 2 MB) or JSON (`{ "cvText": "..." }`); returns `X-Profile-Cache: hit \| miss` (`?force=true` to bypass SHA-256 cache) |
+| `PUT` | `/api/jobs/{id}/application` | `X-Api-Key` | Creates or updates a `JobApplication` (`Saved`, `Applied`, `Interview`, `Offer`, `Rejected`) with notes and UTC `AppliedAt` |
+| `GET` | `/api/applications` | `X-Api-Key` | Lists tracked applications joined (`INNER JOIN`) with `JobPostings` metadata (`?status=Applied&limit=100`) |
 
 ## Local Development Quick Start
 
@@ -101,4 +104,4 @@ docker compose -f docker-compose.pi.yml up -d --build
 - [x] **Phase 7:** Security & DB Hardening (`X-Api-Key` Endpoint Filter, Discord/Prompt-Injection Hardening, PostgreSQL Partial/Composite Indexes, SQL-Filtered Dedup, `JobSummaryDto`)
 - [x] **Phase 8:** Observability & Filter Transparency (`FilterReason`, `GET /api/jobs/stats` SQL `GROUP BY`, `?filteredOnly=true`, expanded unit test coverage)
 - [x] **Phase 9:** Dynamic Candidate Profile from CV (`CandidateProfile` in PostgreSQL, in-memory `PdfPig` PDF extraction, SHA-256 `CvHash` deduplication with `X-Profile-Cache`, dynamic regex pre-filter, Gemini prompt, and `HimalayasClient` search queries)
-- [ ] **Phase 10:** Relational `JobApplication` tracking (Foreign Key + `JOIN` + `EXPLAIN ANALYZE`) and additional legal job sources (Jobicy, Greenhouse public boards)
+- [x] **Phase 10:** Relational `JobApplication` tracking (`Restrict` Foreign Key + `INNER JOIN` + `EXPLAIN ANALYZE` index verification) and `JobicyClient` as fourth `IJobSource` provider
